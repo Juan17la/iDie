@@ -15,10 +15,15 @@ public class UserRepository {
         users.put(user.getId(), user);
     }
 
-    public Optional<User> findByUsername(String username) {
+    public Optional<User> findByEmail(String email) {
         return users.values().stream()
-                .filter(u -> u.getUsername().equals(username))
+                .filter(u -> u.getEmail().equalsIgnoreCase(email))
                 .findFirst();
+    }
+
+    public boolean existsByEmail(String email) {
+        return users.values().stream()
+                .anyMatch(u -> u.getEmail().equalsIgnoreCase(email));
     }
 
     public Optional<User> findById(String id) {

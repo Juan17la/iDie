@@ -12,6 +12,6 @@ import lombok.NoArgsConstructor;
 public class ValidateResponse {
 
     private boolean valid;
-    private String username;
+    private String email;
     private String role;
 }

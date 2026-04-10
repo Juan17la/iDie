@@ -24,12 +24,12 @@ public class JwtService {
         this.expiration = jwtConfig.getExpiration();
     }
 
-    public String generateToken(String username, String role) {
+    public String generateToken(String email, String role) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expiration);
 
         return Jwts.builder()
-                .setSubject(username)
+                .setSubject(email)
                 .claim("role", role)
                 .setIssuedAt(now)
                 .setExpiration(expiryDate)

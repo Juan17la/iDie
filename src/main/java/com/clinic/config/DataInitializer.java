@@ -122,7 +122,7 @@ public class DataInitializer implements CommandLineRunner {
     private void initializeUsers() {
         User admin = User.builder()
                 .id(UUID.randomUUID().toString())
-                .username("admin")
+                .email("admin@clinic.com")
                 .passwordHash("8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918")
                 .role("ADMIN")
                 .createdAt(LocalDateTime.now())
@@ -130,7 +130,7 @@ public class DataInitializer implements CommandLineRunner {
 
         User doctor = User.builder()
                 .id(UUID.randomUUID().toString())
-                .username("doctor")
+                .email("doctor@clinic.com")
                 .passwordHash("2c2aa97bf6e4490e780a4580e24e91395c4ca082e3ede7e3cc1e0d58e382faba")
                 .role("DOCTOR")
                 .createdAt(LocalDateTime.now())
@@ -138,7 +138,7 @@ public class DataInitializer implements CommandLineRunner {
 
         User receptionist = User.builder()
                 .id(UUID.randomUUID().toString())
-                .username("receptionist")
+                .email("receptionist@clinic.com")
                 .passwordHash("a63417277b1c60b54e8b3e55ec67bbd05e52690c1ce6e799ec6607c6afb3c711")
                 .role("RECEPTIONIST")
                 .createdAt(LocalDateTime.now())

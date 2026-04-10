@@ -11,5 +11,5 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class LogoutResponse {
 
-    private String username;
+    private String email;
 }

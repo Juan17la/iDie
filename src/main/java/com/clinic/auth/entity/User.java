@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 public class User {
 
     private String id;
-    private String username;
+    private String email;
     private String passwordHash;
     private String role;
     private LocalDateTime createdAt;

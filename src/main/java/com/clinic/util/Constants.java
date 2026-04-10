@@ -30,6 +30,8 @@ public final class Constants {
     public static final String LAB_RESULTS_NOT_FOUND = "No laboratory results found for this patient";
 
     public static final String LOGIN_SUCCESS = "Login successful";
+    public static final String REGISTER_SUCCESS = "User registered successfully";
+    public static final String EMAIL_ALREADY_EXISTS = "Email already exists";
     public static final String INVALID_CREDENTIALS = "Invalid credentials";
     public static final String TOKEN_VALID = "Token is valid";
     public static final String TOKEN_INVALID = "Invalid or expired token";
