@@ -25,6 +25,17 @@ public class PatientRepository {
                 .anyMatch(p -> p.getDocument().equals(document));
     }
 
+    public Optional<Patient> findByEmail(String email) {
+        return patients.values().stream()
+                .filter(p -> p.getEmail().equalsIgnoreCase(email))
+                .findFirst();
+    }
+
+    public boolean existsByEmail(String email) {
+        return patients.values().stream()
+                .anyMatch(p -> p.getEmail().equalsIgnoreCase(email));
+    }
+
     public List<Patient> findAll() {
         return List.copyOf(patients.values());
     }

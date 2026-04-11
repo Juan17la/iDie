@@ -1,12 +1,15 @@
 package com.clinic.facade.controller;
 
+import com.clinic.clinicalhistory.dto.request.AllergyAuthenticatedRequest;
 import com.clinic.clinicalhistory.dto.request.AllergyRequest;
+import com.clinic.clinicalhistory.dto.request.ConsultationAuthenticatedRequest;
 import com.clinic.clinicalhistory.dto.request.ConsultationRequest;
 import com.clinic.clinicalhistory.dto.response.AllergyResponse;
 import com.clinic.clinicalhistory.dto.response.ConsultationResponse;
 import com.clinic.clinicalhistory.service.ClinicalHistoryService;
 import com.clinic.facade.ClinicFacade;
 import com.clinic.facade.dto.CompleteHistoryResponse;
+import com.clinic.laboratory.dto.request.RequestLabTestAuthenticatedRequest;
 import com.clinic.laboratory.dto.request.RequestLabTestRequest;
 import com.clinic.laboratory.dto.response.LabResultResponse;
 import com.clinic.laboratory.dto.response.RequestLabTestResponse;
@@ -14,15 +17,20 @@ import com.clinic.patient.dto.request.PatientRegisterRequest;
 import com.clinic.patient.dto.response.PatientProfileResponse;
 import com.clinic.patient.dto.response.PatientResponse;
 import com.clinic.patient.service.PatientService;
+import com.clinic.prescription.dto.request.CreatePrescriptionAuthenticatedRequest;
 import com.clinic.prescription.dto.request.CreatePrescriptionRequest;
 import com.clinic.prescription.dto.response.PrescriptionResponse;
+import com.clinic.schedule.dto.request.ScheduleAppointmentAuthenticatedRequest;
 import com.clinic.schedule.dto.request.ScheduleAppointmentRequest;
 import com.clinic.schedule.dto.response.CancelAppointmentResponse;
 import com.clinic.schedule.dto.response.DoctorResponse;
 import com.clinic.schedule.dto.response.ScheduleAppointmentResponse;
 import com.clinic.schedule.service.ScheduleService;
+import com.clinic.auth.service.JwtService;
 import com.clinic.util.ApiResponse;
+import com.clinic.util.AuthenticationUtil;
 import com.clinic.util.Constants;
+import io.jsonwebtoken.Claims;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -38,15 +46,30 @@ public class ClinicController {
     private final PatientService patientService;
     private final ScheduleService scheduleService;
     private final ClinicalHistoryService clinicalHistoryService;
+    private final JwtService jwtService;
 
     public ClinicController(ClinicFacade clinicFacade,
                             PatientService patientService,
                             ScheduleService scheduleService,
-                            ClinicalHistoryService clinicalHistoryService) {
+                            ClinicalHistoryService clinicalHistoryService,
+                            JwtService jwtService) {
         this.clinicFacade = clinicFacade;
         this.patientService = patientService;
         this.scheduleService = scheduleService;
         this.clinicalHistoryService = clinicalHistoryService;
+        this.jwtService = jwtService;
+    }
+
+    private String extractEmailFromAuthHeader(String authHeader) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            throw new IllegalArgumentException("Invalid authorization header");
+        }
+        String token = authHeader.substring(7);
+        Claims claims = jwtService.validateToken(token);
+        if (claims == null) {
+            throw new IllegalArgumentException("Invalid or expired token");
+        }
+        return AuthenticationUtil.extractEmailFromClaims(claims);
     }
 
     @PostMapping("/patient")
@@ -135,5 +158,99 @@ public class ClinicController {
             @PathVariable String patientId) {
         List<LabResultResponse> response = clinicFacade.getCompleteHistory(patientId).getLaboratoryResults();
         return ResponseEntity.ok(ApiResponse.ok(Constants.LAB_RESULTS_FOUND, response));
+    }
+
+    @GetMapping("/profile")
+    public ResponseEntity<ApiResponse<PatientProfileResponse>> getAuthenticatedPatientProfile(
+            @RequestHeader("Authorization") String authHeader) {
+        String email = extractEmailFromAuthHeader(authHeader);
+        PatientProfileResponse response = patientService.getProfileByEmail(email);
+        return ResponseEntity.ok(ApiResponse.ok(Constants.PATIENT_FOUND, response));
+    }
+
+    @PostMapping("/appointment-authenticated")
+    public ResponseEntity<ApiResponse<ScheduleAppointmentResponse>> scheduleAppointmentAuthenticated(
+            @RequestHeader("Authorization") String authHeader,
+            @Valid @RequestBody ScheduleAppointmentAuthenticatedRequest request) {
+        String email = extractEmailFromAuthHeader(authHeader);
+        String patientId = patientService.getPatientByEmail(email).getId();
+        ScheduleAppointmentResponse response = clinicFacade.scheduleAppointment(
+                patientId, request.getSpecialty(), request.getDate());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(Constants.APPOINTMENT_SCHEDULED, response));
+    }
+
+    @GetMapping("/history-authenticated")
+    public ResponseEntity<ApiResponse<CompleteHistoryResponse>> getAuthenticatedPatientHistory(
+            @RequestHeader("Authorization") String authHeader) {
+        String email = extractEmailFromAuthHeader(authHeader);
+        String patientId = patientService.getPatientByEmail(email).getId();
+        CompleteHistoryResponse response = clinicFacade.getCompleteHistory(patientId);
+        return ResponseEntity.ok(ApiResponse.ok(Constants.HISTORY_FOUND, response));
+    }
+
+    @PostMapping("/prescription-authenticated")
+    public ResponseEntity<ApiResponse<PrescriptionResponse>> createPrescriptionAuthenticated(
+            @RequestHeader("Authorization") String authHeader,
+            @Valid @RequestBody CreatePrescriptionAuthenticatedRequest request) {
+        String email = extractEmailFromAuthHeader(authHeader);
+        String patientId = patientService.getPatientByEmail(email).getId();
+        PrescriptionResponse response = clinicFacade.generatePrescription(patientId, request.getMedications());
+        String message = response.getAllergyWarnings().isEmpty()
+                ? Constants.PRESCRIPTION_CREATED
+                : Constants.PRESCRIPTION_ALLERGY_WARNING;
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(message, response));
+    }
+
+    @PostMapping("/laboratory-authenticated")
+    public ResponseEntity<ApiResponse<RequestLabTestResponse>> requestLabTestsAuthenticated(
+            @RequestHeader("Authorization") String authHeader,
+            @Valid @RequestBody RequestLabTestAuthenticatedRequest request) {
+        String email = extractEmailFromAuthHeader(authHeader);
+        String patientId = patientService.getPatientByEmail(email).getId();
+        RequestLabTestResponse response = clinicFacade.requestLabTests(patientId, request.getTestNames());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(Constants.LAB_TEST_REQUESTED, response));
+    }
+
+    @GetMapping("/laboratory-authenticated")
+    public ResponseEntity<ApiResponse<List<LabResultResponse>>> getAuthenticatedLabResults(
+            @RequestHeader("Authorization") String authHeader) {
+        String email = extractEmailFromAuthHeader(authHeader);
+        String patientId = patientService.getPatientByEmail(email).getId();
+        List<LabResultResponse> response = clinicFacade.getCompleteHistory(patientId).getLaboratoryResults();
+        return ResponseEntity.ok(ApiResponse.ok(Constants.LAB_RESULTS_FOUND, response));
+    }
+
+    @PostMapping("/consultation-authenticated")
+    public ResponseEntity<ApiResponse<ConsultationResponse>> registerConsultationAuthenticated(
+            @RequestHeader("Authorization") String authHeader,
+            @Valid @RequestBody ConsultationAuthenticatedRequest request) {
+        String email = extractEmailFromAuthHeader(authHeader);
+        String patientId = patientService.getPatientByEmail(email).getId();
+        ConsultationRequest consultationRequest = new ConsultationRequest();
+        consultationRequest.setPatientId(patientId);
+        consultationRequest.setDoctorName(request.getDoctorName());
+        consultationRequest.setDiagnosis(request.getDiagnosis());
+        consultationRequest.setNotes(request.getNotes());
+        ConsultationResponse response = clinicalHistoryService.registerConsultation(consultationRequest);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(Constants.CONSULTATION_REGISTERED, response));
+    }
+
+    @PostMapping("/allergy-authenticated")
+    public ResponseEntity<ApiResponse<AllergyResponse>> registerAllergyAuthenticated(
+            @RequestHeader("Authorization") String authHeader,
+            @Valid @RequestBody AllergyAuthenticatedRequest request) {
+        String email = extractEmailFromAuthHeader(authHeader);
+        String patientId = patientService.getPatientByEmail(email).getId();
+        AllergyRequest allergyRequest = new AllergyRequest();
+        allergyRequest.setPatientId(patientId);
+        allergyRequest.setAllergyName(request.getAllergyName());
+        allergyRequest.setSeverity(request.getSeverity());
+        AllergyResponse response = clinicalHistoryService.registerAllergy(allergyRequest);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(Constants.ALLERGY_REGISTERED, response));
     }
 }

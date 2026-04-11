@@ -67,9 +67,34 @@ public class PatientService {
         return patientRepository.findById(patientId).isPresent();
     }
 
+    public boolean existsByEmail(String email) {
+        return patientRepository.existsByEmail(email);
+    }
+
     public Patient getPatientEntity(String patientId) {
         return patientRepository.findById(patientId)
                 .orElseThrow(() -> new PatientNotFoundException(Constants.PATIENT_NOT_FOUND));
+    }
+
+    public Patient getPatientByEmail(String email) {
+        return patientRepository.findByEmail(email)
+                .orElseThrow(() -> new PatientNotFoundException(Constants.PATIENT_NOT_FOUND));
+    }
+
+    public PatientProfileResponse getProfileByEmail(String email) {
+        Patient patient = getPatientByEmail(email);
+        return PatientProfileResponse.builder()
+                .id(patient.getId())
+                .firstName(patient.getFirstName())
+                .lastName(patient.getLastName())
+                .documentType(patient.getDocumentType())
+                .document(patient.getDocument())
+                .email(patient.getEmail())
+                .phone(patient.getPhone())
+                .birthDate(patient.getBirthDate())
+                .createdAt(patient.getCreatedAt())
+                .updatedAt(patient.getUpdatedAt())
+                .build();
     }
 
     private PatientResponse toPatientResponse(Patient patient) {
